@@ -17,11 +17,14 @@ h1{font-size:28px;margin:0;text-align:center}
 #mic svg{width:38%;height:auto}
 #mic.on{background:#e8590c;box-shadow:0 10px 0 #a33f08,0 0 0 14px rgba(232,89,12,.25)}
 #mic:active{transform:translateY(6px);box-shadow:0 4px 0 #07285f}
-#help{position:relative;overflow:hidden;width:min(90vw,420px);min-height:84px;border:0;border-radius:20px;background:var(--red);color:#fff;font-size:28px;font-weight:800;line-height:1.1;user-select:none;-webkit-user-select:none;touch-action:none;-webkit-touch-callout:none}
-#help small{display:block;color:#ffe3e3;font-size:17px;font-weight:600}
+#help{position:fixed;right:10px;bottom:14px;z-index:3;overflow:hidden;width:92px;height:92px;border-radius:50%;border:3px solid var(--red);background:#fff;color:var(--red);font-size:17px;font-weight:800;line-height:1.05;user-select:none;-webkit-user-select:none;touch-action:none;-webkit-touch-callout:none;box-shadow:0 3px 10px rgba(0,0,0,.15)}
+#help small{display:block;color:#8a3a3c;font-size:11px;font-weight:600;margin-top:3px}
 #help span{position:relative}
-#helpFill{position:absolute;inset:0;width:0;background:#7a0d10}
-#help.hold #helpFill{width:100%;transition:width 3s linear}
+#helpFill{position:absolute;left:0;right:0;bottom:0;height:0;background:#f7c7c8}
+#help.hold #helpFill{height:100%;transition:height 3s linear}
+main{padding-bottom:120px}
+.app{display:flex;gap:10px;align-items:center;font-size:18px;padding:8px 0}
+.app input{width:26px!important;height:26px;margin:0!important}
 .ov .opt{background:#fff;color:var(--red)}
 .ov [hidden]{display:none}
 #set{background:none;border:0;color:var(--mut);font-size:17px;text-decoration:underline;padding:12px}
@@ -50,15 +53,15 @@ small{color:var(--mut)}
 <body>
 <main>
   <h1>Do kogo zadzwonić?</h1>
-  <div id="hint">Naciśnij niebieski przycisk i powiedz imię, np. „Jadzia”.</div>
+  <div id="hint">Naciśnij niebieski przycisk i powiedz imię, np. „Jadzia”, albo „otwórz YouTube”.</div>
   <button id="mic" aria-label="Naciśnij i mów">
     <svg viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15Zm6-3.5a1 1 0 1 0-2 0 4 4 0 0 1-8 0 1 1 0 1 0-2 0 6 6 0 0 0 5 5.9V20H8.5a1 1 0 1 0 0 2h7a1 1 0 1 0 0-2H13v-2.6a6 6 0 0 0 5-5.9Z"/></svg>
     <span id="micTxt">Naciśnij i mów</span>
   </button>
   <div id="picks"></div>
-  <button id="help"><i id="helpFill"></i><span>POMOC<small>przytrzymaj 3 sekundy</small></span></button>
   <button id="set">Ustawienia dla rodziny</button>
 </main>
+<button id="help" aria-label="Pomoc – przytrzymaj 3 sekundy"><i id="helpFill"></i><span>POMOC<small>trzymaj 3 s</small></span></button>
 
 <div class="ov" id="ov" role="dialog" aria-live="assertive">
   <div id="ovTitle">Dzwonię do</div>
@@ -85,6 +88,9 @@ small{color:var(--mut)}
   <label for="helpSel">Do kogo dzwonić najpierw</label>
   <select id="helpSel"></select>
   <small>Przeglądarka nie może sama połączyć się z 112. Przy „112” otworzy się klawiatura z numerem i trzeba nacisnąć zieloną słuchawkę.</small>
+  <h2>Aplikacje</h2>
+  <small>Komendy: „otwórz YouTube”, „włącz Netflix”, „zdjęcia”, „YouTube Jaka to melodia” (od razu wyszukuje). Aparatu przeglądarka nie otworzy – to będzie w wersji na Androida.</small>
+  <div id="apps"></div>
   <h2>Dziennik testu</h2>
   <small>Co telefon usłyszał i co zrobił. Przyda się do oceny prototypu.</small>
   <div id="log"></div>
@@ -96,7 +102,7 @@ small{color:var(--mut)}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KEY='glos-proto-v1';
-let st={contacts:[],help:'112',log:[]};
+let st={contacts:[],help:'112',log:[],apps:['yt','nf','ph','wa']};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.contacts))st=Object.assign(st,s)}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
 
@@ -112,7 +118,30 @@ const sim=(a,b)=>{if(a===b)return 1;const L=Math.max(a.length,b.length);if(L<4)r
 
 const keysOf=c=>{const ks=new Set();const add=s=>{for(const w of norm(s).split(' ')){if(!w)continue;ks.add(stem(w));for(const d of DMAP[w]||[])ks.add(stem(d))}};add(c.name);for(const a of (c.al||'').split(','))add(a);return [...ks]};
 const STRIP=/^(prosze |prosze o |)(zadzwon|zadzwonic|zadzwoncie|dzwon|dzwonie|polacz|polaczenie|polacz sie|telefon)( sie)?( do| z| ze)? /;
-const isHelp=t=>/(pomoc|ratunk|ratuj|na pomoc)/.test(t);
+// --- aplikacje (linki intent:// otwierają aplikację w Androidzie; do sprawdzenia na Motoroli) ---
+const it=(path,scheme,pkg,fb)=>'intent://'+path+'#Intent;scheme='+scheme+';package='+pkg+(fb?';S.browser_fallback_url='+encodeURIComponent(fb):'')+';end';
+const APPS=[
+  {id:'yt',name:'YouTube',al:'youtube,jutub,jutjub,ju tub,filmiki',url:it('www.youtube.com/','https','com.google.android.youtube','https://m.youtube.com'),search:q=>it('www.youtube.com/results?search_query='+q,'https','com.google.android.youtube','https://m.youtube.com/results?search_query='+q)},
+  {id:'nf',name:'Netflix',al:'netflix,netfliks,netflics',url:it('www.netflix.com/browse','https','com.netflix.mediaclient','https://www.netflix.com')},
+  {id:'ph',name:'Zdjęcia',al:'zdjecia,zdjecie,galeria,fotki,fotografie',url:it('photos.google.com/','https','com.google.android.apps.photos','https://photos.google.com')},
+  {id:'wa',name:'WhatsApp',al:'whatsapp,whatsappa,lotsap,lotsapp,watsap,wacap,lockap',url:it('send/','whatsapp','com.whatsapp','https://www.whatsapp.com')},
+  {id:'mp',name:'Mapy',al:'mapy,mapa,nawigacja',url:it('maps.google.com/','https','com.google.android.apps.maps','https://maps.google.com')},
+  {id:'fb',name:'Facebook',al:'facebook,fejsbuk,fejs',url:it('www.facebook.com/','https','com.facebook.katana','https://m.facebook.com')}
+];
+const VERB=/^(prosze |)(otworz|otworzyc|wlacz|wlaczyc|uruchom|pokaz|odpal|daj)( mi)? /;
+function matchApp(alts){
+  let best={s:0};
+  for(const raw of alts){
+    let t=norm(raw);const verb=VERB.test(t);t=t.replace(VERB,'').replace(/^(na |w )/,'');
+    if(/^(aparat|kamer|zrob zdjecie|selfie)/.test(t))return{camera:true};
+    const words=t.split(' ');
+    for(const a of APPS){if(!(st.apps||[]).includes(a.id))continue;
+      for(const k of a.al.split(',')){const kw=k.split(' ').length;const head=words.slice(0,kw).join(' ');const s=Math.max(sim(head,k),sim(stem(head),stem(k)));
+        if(s>best.s)best={s,app:a,verb,rest:words.slice(kw).join(' ')}}}
+  }
+  if(best.app&&best.s>=(best.verb?.75:.9)){const q=best.app.search&&best.rest.length>2?best.rest:'';return{app:best.app,q}}
+  return{};
+}
 
 function match(alts){
   const scores=st.contacts.map(c=>({c,s:0}));
@@ -146,6 +175,9 @@ function listen(){
   rec.onerror=e=>{const m={'not-allowed':'Brak zgody na mikrofon. Zezwól w ustawieniach Chrome.','no-speech':'Nic nie usłyszałam. Spróbuj jeszcze raz.','network':'Rozpoznawanie mowy potrzebuje internetu.'}[e.error]||('Błąd: '+e.error);hint(m);if(e.error==='no-speech')say('Nic nie usłyszałam.');logIt([],'błąd: '+e.error)};
   rec.onresult=e=>{
     const alts=[...e.results[0]].map(r=>r.transcript);
+    const am=matchApp(alts);
+    if(am.camera){logIt(alts,'aparat – niedostępny w przeglądarce');hint('Aparatu nie mogę otworzyć w tej wersji.');say('Aparatu nie mogę otworzyć w tej wersji.');return}
+    if(am.app){logIt(alts,'→ aplikacja '+am.app.name+(am.q?' ('+am.q+')':''));openApp(am.app,am.q);return}
     const r=match(alts);const top=r[0],second=r[1];
     if(top&&top.s>=.78&&(!second||top.s-second.s>=.05)){logIt(alts,'→ '+top.c.name);call(top.c);return}
     const cand=r.filter(o=>o.s>=.5).slice(0,3);
@@ -160,13 +192,18 @@ $('picks').addEventListener('click',e=>{const b=e.target.closest('button');if(b)
 
 // --- dzwonienie z odliczaniem ---
 let timer=null;
-function overlay(title,who,num,secs,spoken,show112){
+function overlay(title,who,num,secs,spoken,show112,href,goLabel,failMsg){
   clearInterval(timer);
-  const tel='tel:'+String(num).replace(/[^0-9+]/g,'');
+  const tel=href||('tel:'+String(num).replace(/[^0-9+]/g,''));
   $('ov112').hidden=!show112;
+  $('ovGo').textContent=goLabel||'ZADZWOŃ TERAZ';
   $('ovTitle').textContent=title;$('ovWho').textContent=who;$('ovGo').href=tel;$('ov').classList.add('show');say(spoken);
   let n=secs;$('ovCnt').textContent=n;
-  timer=setInterval(()=>{n--;$('ovCnt').textContent=n>0?n:'';if(n<=0){clearInterval(timer);location.href=tel;$('ovCnt').textContent='';$('ovTitle').textContent='Jeśli telefon nie dzwoni, naciśnij zielony przycisk'}},1000);
+  timer=setInterval(()=>{n--;$('ovCnt').textContent=n>0?n:'';if(n<=0){clearInterval(timer);location.href=tel;$('ovCnt').textContent='';$('ovTitle').textContent=failMsg||'Jeśli telefon nie dzwoni, naciśnij zielony przycisk'}},1000);
+}
+function openApp(a,q){
+  const href=q&&a.search?a.search(encodeURIComponent(q)):a.url;
+  overlay('Otwieram',a.name+(q?': '+q:''),0,2,'Otwieram. '+a.name,false,href,'OTWÓRZ','Jeśli nic się nie otworzyło, naciśnij zielony przycisk');
 }
 const close=()=>{clearInterval(timer);$('ov').classList.remove('show');try{speechSynthesis.cancel()}catch(e){}};
 $('ovCancel').addEventListener('click',()=>{logIt([],'anulowano');close();hint('Anulowano. Naciśnij niebieski przycisk, żeby spróbować znowu.')});
@@ -200,7 +237,9 @@ $('pick').addEventListener('click',async()=>{
   if(!('contacts' in navigator&&navigator.contacts.select)){$('pick').textContent='Ten telefon nie pozwala – wpisz ręcznie poniżej';return}
   try{const r=await navigator.contacts.select(['name','tel'],{multiple:true});for(const p of r){const name=(p.name&&p.name[0])||'',tel=(p.tel&&p.tel[0])||'';if(name&&tel&&!st.contacts.some(c=>c.tel===tel))st.contacts.push({id:uid(),name,tel,al:''})}save();renderList()}catch(e){}
 });
-$('set').addEventListener('click',()=>{renderList();renderLog();$('cfg').classList.add('show')});
+function renderApps(){$('apps').innerHTML=APPS.map(a=>'<label class="app"><input type="checkbox" data-app="'+a.id+'"'+((st.apps||[]).includes(a.id)?' checked':'')+'> '+esc(a.name)+'</label>').join('')}
+$('apps').addEventListener('change',e=>{const id=e.target.dataset.app;if(!id)return;st.apps=(st.apps||[]).filter(x=>x!==id);if(e.target.checked)st.apps.push(id);save()});
+$('set').addEventListener('click',()=>{renderList();renderApps();renderLog();$('cfg').classList.add('show')});
 $('cfgClose').addEventListener('click',()=>$('cfg').classList.remove('show'));
 $('logCopy').addEventListener('click',()=>{try{navigator.clipboard.writeText($('log').textContent);$('logCopy').textContent='Skopiowano'}catch(e){}});
 $('logClr').addEventListener('click',()=>{st.log=[];save();renderLog()});
