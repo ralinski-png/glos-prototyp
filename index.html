@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b3d91">
+<title>Głos – prototyp</title>
+<style>
+/* Prototyp do testu z seniorem: jeden duży przycisk, wysoki kontrast, mało słów. */
+:root{--bg:#f6f3ec;--ink:#111;--blue:#0b3d91;--red:#c0161b;--green:#137a2f;--mut:#555;--card:#fff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:20px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+main{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:24px 16px 20px;gap:20px}
+h1{font-size:28px;margin:0;text-align:center}
+#hint{font-size:22px;text-align:center;color:var(--mut);min-height:62px;max-width:520px}
+#mic{width:min(78vw,320px);aspect-ratio:1;border-radius:50%;border:0;background:var(--blue);color:#fff;font-size:30px;font-weight:700;box-shadow:0 10px 0 #07285f,0 18px 30px rgba(0,0,0,.25);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+#mic svg{width:38%;height:auto}
+#mic.on{background:#e8590c;box-shadow:0 10px 0 #a33f08,0 0 0 14px rgba(232,89,12,.25)}
+#mic:active{transform:translateY(6px);box-shadow:0 4px 0 #07285f}
+#help{position:relative;overflow:hidden;width:min(90vw,420px);min-height:84px;border:0;border-radius:20px;background:var(--red);color:#fff;font-size:28px;font-weight:800;line-height:1.1;user-select:none;-webkit-user-select:none;touch-action:none;-webkit-touch-callout:none}
+#help small{display:block;color:#ffe3e3;font-size:17px;font-weight:600}
+#help span{position:relative}
+#helpFill{position:absolute;inset:0;width:0;background:#7a0d10}
+#help.hold #helpFill{width:100%;transition:width 3s linear}
+.ov .opt{background:#fff;color:var(--red)}
+.ov [hidden]{display:none}
+#set{background:none;border:0;color:var(--mut);font-size:17px;text-decoration:underline;padding:12px}
+#picks{display:grid;gap:12px;width:min(92vw,460px)}
+#picks button{min-height:64px;border-radius:14px;border:3px solid var(--blue);background:#fff;font-size:24px;font-weight:700;color:var(--blue)}
+.ov{position:fixed;inset:0;background:rgba(10,20,40,.94);color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px;text-align:center;z-index:5}
+.ov.show{display:flex}
+.ov .who{font-size:40px;font-weight:800;line-height:1.15}
+.ov .cnt{font-size:72px;font-weight:800}
+.ov button,.ov a{min-height:80px;width:min(88vw,400px);border-radius:20px;border:0;font-size:30px;font-weight:800;display:flex;align-items:center;justify-content:center;text-decoration:none}
+.cancel{background:#fff;color:#111}
+.go{background:var(--green);color:#fff}
+#cfg{position:fixed;inset:0;background:var(--bg);overflow:auto;display:none;z-index:6;padding:16px 16px 60px;font-size:17px}
+#cfg.show{display:block}
+#cfg h2{font-size:24px;margin:20px 0 8px}
+#cfg .row{background:var(--card);border-radius:12px;padding:12px;margin:8px 0;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#cfg input,#cfg select{font-size:17px;padding:10px;border:2px solid #bbb;border-radius:10px;width:100%;margin:4px 0 10px;background:#fff;color:#111}
+#cfg label{font-weight:600}
+.btn{min-height:48px;padding:0 16px;border-radius:10px;border:0;background:var(--blue);color:#fff;font-size:17px;font-weight:700}
+.btn.sec{background:#ddd;color:#111}.btn.del{background:#fde2e2;color:var(--red)}
+small{color:var(--mut)}
+#log{font-size:14px;white-space:pre-wrap;background:#fff;border-radius:10px;padding:10px;max-height:260px;overflow:auto}
+:focus-visible{outline:4px solid #f2b705;outline-offset:3px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Do kogo zadzwonić?</h1>
+  <div id="hint">Naciśnij niebieski przycisk i powiedz imię, np. „Jadzia”.</div>
+  <button id="mic" aria-label="Naciśnij i mów">
+    <svg viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15Zm6-3.5a1 1 0 1 0-2 0 4 4 0 0 1-8 0 1 1 0 1 0-2 0 6 6 0 0 0 5 5.9V20H8.5a1 1 0 1 0 0 2h7a1 1 0 1 0 0-2H13v-2.6a6 6 0 0 0 5-5.9Z"/></svg>
+    <span id="micTxt">Naciśnij i mów</span>
+  </button>
+  <div id="picks"></div>
+  <button id="help"><i id="helpFill"></i><span>POMOC<small>przytrzymaj 3 sekundy</small></span></button>
+  <button id="set">Ustawienia dla rodziny</button>
+</main>
+
+<div class="ov" id="ov" role="dialog" aria-live="assertive">
+  <div id="ovTitle">Dzwonię do</div>
+  <div class="who" id="ovWho"></div>
+  <div class="cnt" id="ovCnt"></div>
+  <a class="go" id="ovGo" href="#">ZADZWOŃ TERAZ</a>
+  <a class="opt" id="ov112" href="tel:112" hidden>ZADZWOŃ NA 112</a>
+  <button class="cancel" id="ovCancel">ANULUJ</button>
+</div>
+
+<div id="cfg">
+  <button class="btn sec" id="cfgClose">← Wróć</button>
+  <h2>Kontakty</h2>
+  <small>Telefon rozpoznaje imię, zdrobnienie (Jadzia → Jadwiga) i słowa z pola „inne nazwy”, np. syn, córka, sąsiadka.</small>
+  <div id="list"></div>
+  <button class="btn" id="pick" style="margin:8px 0">Dodaj z kontaktów telefonu</button>
+  <div class="row" style="display:block">
+    <label for="fName">Nazwa</label><input id="fName" placeholder="np. Jadwiga Kowalska" autocomplete="off">
+    <label for="fTel">Numer</label><input id="fTel" type="tel" placeholder="np. 600 100 200">
+    <label for="fAl">Inne nazwy (po przecinku)</label><input id="fAl" placeholder="np. siostra, Jadzia" autocomplete="off">
+    <button class="btn" id="fAdd">Zapisz kontakt</button>
+  </div>
+  <h2>Przycisk POMOCY</h2>
+  <label for="helpSel">Do kogo dzwonić najpierw</label>
+  <select id="helpSel"></select>
+  <small>Przeglądarka nie może sama połączyć się z 112. Przy „112” otworzy się klawiatura z numerem i trzeba nacisnąć zieloną słuchawkę.</small>
+  <h2>Dziennik testu</h2>
+  <small>Co telefon usłyszał i co zrobił. Przyda się do oceny prototypu.</small>
+  <div id="log"></div>
+  <p><button class="btn sec" id="logCopy">Kopiuj dziennik</button> <button class="btn del" id="logClr">Wyczyść</button></p>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='glos-proto-v1';
+let st={contacts:[],help:'112',log:[]};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.contacts))st=Object.assign(st,s)}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+
+// --- normalizacja i polskie zdrobnienia ---
+const norm=s=>String(s).toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
+const DIM=('jadwiga:jadzia,jadwisia,jadzka|anna:ania,anka,anusia,aneczka|hanna:hania,hanka|katarzyna:kasia,kaska,kasienka|malgorzata:gosia,malgosia,gocha|barbara:basia,baska|krystyna:krysia,krycha|elzbieta:ela,elka,elunia|maria:marysia,mania,marysienka|teresa:tereska,tereska|agnieszka:aga,agnisia|joanna:asia,joasia|magdalena:magda,madzia|aleksandra:ola,olenka|zofia:zosia,zoska|halina:halinka,hala|danuta:danka,danusia|ewa:ewka,ewunia|irena:irenka,irka|wanda:wandzia|helena:helenka,hela|grazyna:grazynka|dorota:dorotka|beata:beatka|renata:renia|iwona:iwonka|bozena:bozenka|genowefa:gienia|stanislawa:stasia|janina:janka,janinka|stanislaw:stas,stasiek|jozef:jozek,jozio|tadeusz:tadek,tadzio|jan:janek,jasiek,jasio|krzysztof:krzysiek,krzys|piotr:piotrek|tomasz:tomek|andrzej:jedrek,andrzejek|pawel:pawelek|rafal:rafalek|michal:michalek|wojciech:wojtek|grzegorz:grzesiek,grzes|zbigniew:zbyszek,zbysio|ryszard:rysiek,rysio|kazimierz:kazik,kazio|wladyslaw:wladek|wieslaw:wiesiek|jerzy:jurek|henryk:heniek,henio|mieczyslaw:mietek|lukasz:lukaszek|mateusz:mateuszek|marek:mareczek|edward:edek,edzio|zdzislaw:zdzisiek|kamil:kamilek|adam:adas').split('|');
+const DMAP={};
+for(const g of DIM){const [c,l]=g.split(':');const all=[c,...l.split(',')];for(const w of all)DMAP[w]=all;}
+const ENDS=['owie','owi','iem','ami','ach','em','om','ie','ia','iu','a','e','i','o','u','y'];
+const stem=w=>{for(const e of ENDS)if(w.length-e.length>=2&&w.endsWith(e))return w.slice(0,-e.length);return w};
+const lev=(a,b)=>{const m=a.length,n=b.length;let p=Array.from({length:n+1},(_,i)=>i);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]};
+const sim=(a,b)=>{if(a===b)return 1;const L=Math.max(a.length,b.length);if(L<4)return 0;return 1-lev(a,b)/L};
+
+const keysOf=c=>{const ks=new Set();const add=s=>{for(const w of norm(s).split(' ')){if(!w)continue;ks.add(stem(w));for(const d of DMAP[w]||[])ks.add(stem(d))}};add(c.name);for(const a of (c.al||'').split(','))add(a);return [...ks]};
+const STRIP=/^(prosze |prosze o |)(zadzwon|zadzwonic|zadzwoncie|dzwon|dzwonie|polacz|polaczenie|polacz sie|telefon)( sie)?( do| z| ze)? /;
+const isHelp=t=>/(pomoc|ratunk|ratuj|na pomoc)/.test(t);
+
+function match(alts){
+  const scores=st.contacts.map(c=>({c,s:0}));
+  for(const raw of alts){
+    let t=norm(raw);t=t.replace(STRIP,'').replace(/^do /,'');
+    const words=t.split(' ').filter(w=>w.length>1).map(stem);
+    scores.forEach(o=>{const ks=keysOf(o.c);let best=0;for(const w of words)for(const k of ks)best=Math.max(best,sim(w,k));if(best>o.s)o.s=best});
+  }
+  return scores.sort((a,b)=>b.s-a.s);
+}
+
+// --- mowa ---
+let plVoice=null;
+const pickVoice=()=>{try{plVoice=speechSynthesis.getVoices().find(v=>/^pl/i.test(v.lang))||null}catch(e){}};
+try{pickVoice();speechSynthesis.onvoiceschanged=pickVoice}catch(e){}
+const say=t=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='pl-PL';if(plVoice)u.voice=plVoice;u.rate=.95;speechSynthesis.speak(u)}catch(e){}};
+const hint=t=>{$('hint').textContent=t};
+const logIt=(heard,res)=>{st.log.unshift({t:new Date().toLocaleString('pl-PL'),heard,res});st.log=st.log.slice(0,60);save();renderLog()};
+
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null,listening=false;
+function listen(){
+  if(!SR){hint('Ta przeglądarka nie rozpoznaje mowy. Otwórz stronę w Chrome.');return}
+  if(!st.contacts.length){hint('Najpierw rodzina musi dodać kontakty w „Ustawieniach dla rodziny”.');say('Najpierw dodaj kontakty w ustawieniach.');return}
+  if(listening){try{rec.stop()}catch(e){}return}
+  try{speechSynthesis.cancel()}catch(e){}
+  $('picks').innerHTML='';
+  rec=new SR();rec.lang='pl-PL';rec.maxAlternatives=5;rec.interimResults=false;rec.continuous=false;
+  rec.onstart=()=>{listening=true;$('mic').classList.add('on');$('micTxt').textContent='Słucham…';hint('Mów teraz, np. „Jadzia” albo „zadzwoń do syna”.')};
+  rec.onend=()=>{listening=false;$('mic').classList.remove('on');$('micTxt').textContent='Naciśnij i mów'};
+  rec.onerror=e=>{const m={'not-allowed':'Brak zgody na mikrofon. Zezwól w ustawieniach Chrome.','no-speech':'Nic nie usłyszałam. Spróbuj jeszcze raz.','network':'Rozpoznawanie mowy potrzebuje internetu.'}[e.error]||('Błąd: '+e.error);hint(m);if(e.error==='no-speech')say('Nic nie usłyszałam.');logIt([],'błąd: '+e.error)};
+  rec.onresult=e=>{
+    const alts=[...e.results[0]].map(r=>r.transcript);
+    const r=match(alts);const top=r[0],second=r[1];
+    if(top&&top.s>=.78&&(!second||top.s-second.s>=.05)){logIt(alts,'→ '+top.c.name);call(top.c);return}
+    const cand=r.filter(o=>o.s>=.5).slice(0,3);
+    logIt(alts,cand.length?'niepewne: '+cand.map(o=>o.c.name).join(', '):'nie rozpoznano');
+    if(cand.length){hint('Usłyszałam: „'+alts[0]+'”. Do kogo?');say('Do kogo zadzwonić?');$('picks').innerHTML=cand.map((o,i)=>'<button data-i="'+st.contacts.indexOf(o.c)+'">'+esc(o.c.name)+'</button>').join('')}
+    else{hint('Usłyszałam: „'+alts[0]+'”. Nie znam takiej osoby. Spróbuj jeszcze raz.');say('Nie zrozumiałam. Powiedz jeszcze raz.')}
+  };
+  try{rec.start()}catch(e){hint('Nie mogę włączyć mikrofonu.')}
+}
+$('mic').addEventListener('click',listen);
+$('picks').addEventListener('click',e=>{const b=e.target.closest('button');if(b){const c=st.contacts[+b.dataset.i];if(c){logIt(['(wybór dotykiem)'],'→ '+c.name);call(c)}}});
+
+// --- dzwonienie z odliczaniem ---
+let timer=null;
+function overlay(title,who,num,secs,spoken,show112){
+  clearInterval(timer);
+  const tel='tel:'+String(num).replace(/[^0-9+]/g,'');
+  $('ov112').hidden=!show112;
+  $('ovTitle').textContent=title;$('ovWho').textContent=who;$('ovGo').href=tel;$('ov').classList.add('show');say(spoken);
+  let n=secs;$('ovCnt').textContent=n;
+  timer=setInterval(()=>{n--;$('ovCnt').textContent=n>0?n:'';if(n<=0){clearInterval(timer);location.href=tel;$('ovCnt').textContent='';$('ovTitle').textContent='Jeśli telefon nie dzwoni, naciśnij zielony przycisk'}},1000);
+}
+const close=()=>{clearInterval(timer);$('ov').classList.remove('show');try{speechSynthesis.cancel()}catch(e){}};
+$('ovCancel').addEventListener('click',()=>{logIt([],'anulowano');close();hint('Anulowano. Naciśnij niebieski przycisk, żeby spróbować znowu.')});
+$('ovGo').addEventListener('click',()=>{clearInterval(timer);setTimeout(close,1500)});
+function call(c){overlay('Dzwonię do',c.name,c.tel,3,'Dzwonię. '+c.name)}
+function help(){
+  const c=st.contacts.find(x=>x.id===st.help);
+  if(c)overlay('Wzywam pomoc',c.name,c.tel,5,'Wzywam pomoc. Dzwonię. '+c.name,true);
+  else overlay('Wzywam pomoc','112',112,5,'Wzywam pomoc. Numer sto dwanaście. Naciśnij zieloną słuchawkę.',false);
+}
+// POMOC dopiero po 3 s trzymania – chroni przed przypadkowym wezwaniem
+let holdT=null;
+const hb=$('help');
+const holdEnd=()=>{if(holdT){clearTimeout(holdT);holdT=null;hb.classList.remove('hold');hint('Żeby wezwać pomoc, przytrzymaj czerwony przycisk 3 sekundy.')}};
+hb.addEventListener('pointerdown',e=>{e.preventDefault();hb.classList.add('hold');holdT=setTimeout(()=>{holdT=null;hb.classList.remove('hold');try{navigator.vibrate&&navigator.vibrate(300)}catch(x){}logIt(['(przycisk 3 s)'],'POMOC');help()},3000)});
+['pointerup','pointerleave','pointercancel'].forEach(ev=>hb.addEventListener(ev,holdEnd));
+hb.addEventListener('contextmenu',e=>e.preventDefault());
+$('ov112').addEventListener('click',()=>{clearInterval(timer);logIt([],'POMOC → 112');setTimeout(close,1500)});
+
+// --- ustawienia ---
+const uid=()=>Math.random().toString(36).slice(2,9);
+function renderList(){
+  $('list').innerHTML=st.contacts.length?st.contacts.map((c,i)=>'<div class="row"><div><b>'+esc(c.name)+'</b><br><small>'+esc(c.tel)+(c.al?' · '+esc(c.al):'')+'</small></div><button class="btn del" data-del="'+i+'">Usuń</button></div>').join(''):'<p><small>Brak kontaktów. Dodaj 3–5 najważniejszych osób.</small></p>';
+  $('helpSel').innerHTML='<option value="112">112 (numer alarmowy)</option>'+st.contacts.map(c=>'<option value="'+esc(c.id)+'"'+(c.id===st.help?' selected':'')+'>'+esc(c.name)+'</option>').join('');
+}
+function renderLog(){$('log').textContent=st.log.length?st.log.map(l=>l.t+'\n  usłyszane: '+(l.heard.join(' | ')||'–')+'\n  wynik: '+l.res).join('\n'):'Pusto.'}
+$('list').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(b){const c=st.contacts.splice(+b.dataset.del,1)[0];if(c&&st.help===c.id)st.help='112';save();renderList()}});
+$('fAdd').addEventListener('click',()=>{const name=$('fName').value.trim(),tel=$('fTel').value.trim(),al=$('fAl').value.trim();if(!name||!tel){$('fName').focus();return}st.contacts.push({id:uid(),name,tel,al});save();renderList();$('fName').value=$('fTel').value=$('fAl').value=''});
+$('helpSel').addEventListener('change',e=>{st.help=e.target.value;save()});
+$('pick').addEventListener('click',async()=>{
+  if(!('contacts' in navigator&&navigator.contacts.select)){$('pick').textContent='Ten telefon nie pozwala – wpisz ręcznie poniżej';return}
+  try{const r=await navigator.contacts.select(['name','tel'],{multiple:true});for(const p of r){const name=(p.name&&p.name[0])||'',tel=(p.tel&&p.tel[0])||'';if(name&&tel&&!st.contacts.some(c=>c.tel===tel))st.contacts.push({id:uid(),name,tel,al:''})}save();renderList()}catch(e){}
+});
+$('set').addEventListener('click',()=>{renderList();renderLog();$('cfg').classList.add('show')});
+$('cfgClose').addEventListener('click',()=>$('cfg').classList.remove('show'));
+$('logCopy').addEventListener('click',()=>{try{navigator.clipboard.writeText($('log').textContent);$('logCopy').textContent='Skopiowano'}catch(e){}});
+$('logClr').addEventListener('click',()=>{st.log=[];save();renderLog()});
+if(!SR)hint('Ta przeglądarka nie rozpoznaje mowy. Otwórz stronę w Chrome na telefonie.');
+}
+</script>
+</body>
+</html>
